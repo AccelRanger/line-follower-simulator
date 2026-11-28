@@ -433,11 +433,11 @@ def summary(res: Result, cfg) -> str:
 
 
 def plot(res: Result, track: Track, cfg, out: Path):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    # A standalone Figure renders off-screen without switching pyplot's
+    # backend, so --animate can still open a window afterwards.
+    from matplotlib.figure import Figure
 
-    fig = plt.figure(figsize=(13, 8))
+    fig = Figure(figsize=(13, 8))
     ax = fig.add_subplot(1, 2, 1)
     h, w = track.img.shape
     ext = [track.origin_mm[0] / 1000, (track.origin_mm[0] + w * track.mm_per_px) / 1000,
@@ -468,8 +468,14 @@ def plot(res: Result, track: Track, cfg, out: Path):
 
 
 def animate(res: Result, track: Track, cfg):
+    import matplotlib
     import matplotlib.pyplot as plt
     from matplotlib.animation import FuncAnimation
+    if matplotlib.get_backend().lower() in ("agg", "pdf", "ps", "svg", "cairo", "template"):
+        print(f"--animate needs a window, but matplotlib's backend is "
+              f"'{matplotlib.get_backend()}' (no display). On Windows/macOS this "
+              f"usually means tkinter is missing; on Linux install python3-tk.")
+        return
     fig, ax = plt.subplots(figsize=(8, 7))
     h, w = track.img.shape
     ext = [track.origin_mm[0] / 1000, (track.origin_mm[0] + w * track.mm_per_px) / 1000,
