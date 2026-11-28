@@ -23,6 +23,8 @@
 | `TUNE_CURVE_MIN_BASE` | 0.15 – 0.3 | Floor for the slowed-down base speed |
 | `TUNE_ACCEL_PER_S` | 1 – 5 | Soft start: how fast the base speed ramps up (per second) |
 | `TUNE_LOST_SPIN_SPEED` | 0.25 – 0.5 | Pivot speed while searching for a lost line (90° corners) |
+| `LINE_GAP_MAX_MS` | 150 – 300 | How long to keep driving blind through a gap in the line. About gap length ÷ speed, plus 50 %. Too long overshoots gaps on bends. 0 = off |
+| `LINE_GAP_CENTER_MAX` | 0.25 – 0.5 | The line counts as a gap only if it vanished within this distance of the centre. Wider than this means a sharp corner, so the robot pivots |
 | `MOTOR_DEADBAND` | 0.04 – 0.12 | Duty that just overcomes friction (measure it, see BRINGUP §7) |
 
 ## Procedure
@@ -48,6 +50,9 @@ Do this in the **simulator first** (`python sim/lf_sim.py ...`), then repeat on 
 | Wheelie or slip at the start | ↓ `ACCEL_PER_S` |
 | Stops at 90° corners | ↑ `LINE_LOST_TIMEOUT_MS`, ↑ `LOST_SPIN_SPEED` |
 | Stops at crossings | lower `LINE_CROSSING_COUNT` |
+| Turns around at a gap in the line | ↑ `LINE_GAP_MAX_MS` (gap too long for the time), ↑ `LINE_GAP_CENTER_MAX` |
+| Overshoots gaps on bends, pivots the wrong way | ↓ `LINE_GAP_MAX_MS` |
+| Drives off at 90° corners instead of pivoting | ↓ `LINE_GAP_CENTER_MAX` |
 
 ## Live tuning (no reflashing)
 

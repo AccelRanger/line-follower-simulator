@@ -15,6 +15,9 @@ void lf_reset(line_follow_t *lf)
     lf->base          = 0.0f;   /* soft start from standstill */
     lf->steer         = 0.0f;
     lf->lost_s        = 0.0f;
+    lf->gap_s         = 0.0f;
+    lf->steer_avg     = 0.0f;
+    lf->searching     = 0u;
 }
 
 /* Keep the left/right difference (= turning) when one wheel would exceed
@@ -42,6 +45,25 @@ lf_status_t lf_step(line_follow_t *lf,
     };
 
     if (!rd->on_line) {
+        /* Gap rule: the line was centred when it vanished, so it most
+         * likely continues ahead. Keep the current base speed and the
+         * recent average steering (0 on a straight, the arc's turn on a
+         * curve); give up after LINE_GAP_MAX_MS and pivot-search. */
+        if (!lf->searching) {
+            if (absf(lf->last_position) <= LINE_GAP_CENTER_MAX &&
+                lf->gap_s + 0.5f * dt_s < (float)LINE_GAP_MAX_MS * 0.001f) {
+                if (lf->gap_s == 0.0f) pid_reset(&lf->pid);  /* no D kick on re-entry */
+                lf->gap_s += dt_s;
+                float l = lf->base + lf->steer_avg;
+                float r = lf->base - lf->steer_avg;
+                fit_into_limits(&l, &r, t->min_speed, t->max_speed);
+                out->left  = l;
+                out->right = r;
+                return LF_GAP;
+            }
+            lf->searching = 1u;
+        }
+
         lf->lost_s += dt_s;
         /* half-tick tolerance: float rounding can't shift the timeout */
         if (lf->lost_s + 0.5f * dt_s >= (float)LINE_LOST_TIMEOUT_MS * 0.001f) {
@@ -57,7 +79,9 @@ lf_status_t lf_step(line_follow_t *lf,
         return LF_SEARCHING;
     }
 
-    lf->lost_s = 0.0f;
+    lf->lost_s    = 0.0f;
+    lf->gap_s     = 0.0f;
+    lf->searching = 0u;
 
     /* At a crossing / T the weighted mean is meaningless -> go straight. */
     float error = rd->crossing ? 0.0f : rd->position;
@@ -74,6 +98,10 @@ lf_status_t lf_step(line_follow_t *lf,
     else                          lf->base  = target;
 
     lf->steer = pid_update(&lf->pid, &g, error, dt_s);
+    {
+        const float tau = (float)LINE_GAP_STEER_TAU_MS * 0.001f;
+        lf->steer_avg += (lf->steer - lf->steer_avg) * (dt_s / (tau + dt_s));
+    }
 
     /* +error = line to the right -> speed up left wheel. */
     float l = lf->base + lf->steer;

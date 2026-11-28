@@ -94,7 +94,6 @@ The H7 erases flash in 128 KB sectors. Reserve the **last sector** (shrink FLASH
 | Battery voltage compensation (`duty × Vnominal / Vbatt`) | `motor.c` + one ADC channel |
 | Track markers (start/stop line, side marks) | detect in `line_logic.c` (`crossing`, outer sensors), act in `robot.c` |
 | Speed profiles / "learn the track on lap 1, go faster on lap 2" | needs encoders; record curvature vs distance |
-| Gap / dashed line handling | raise `LINE_LOST_TIMEOUT_MS` and add "drive straight for X ms" before pivoting |
 
 ## Adding a new state: checklist
 1. Add it to `robot_state_t` in `robot.h`.

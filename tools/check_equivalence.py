@@ -46,6 +46,7 @@ out = subprocess.run([str(exe)], input=inp, capture_output=True, text=True).stdo
 logic = s.LineLogic(cfg, [lo] * 10, [hi] * 10)
 lf = s.LineFollower(cfg)
 worst = 0.0
+seen = [0, 0, 0, 0]          # tracking, searching, lost, gap
 for i, (r, line) in enumerate(zip(rows, out)):
     rd = logic.process(list(r))
     st, l, rr = lf.step(rd, cfg["CONTROL_PERIOD_MS"] / 1000)
@@ -53,8 +54,10 @@ for i, (r, line) in enumerate(zip(rows, out)):
     if int(cst) != st:
         sys.exit(f"MISMATCH at step {i}: C state {cst}, Python state {st}")
     worst = max(worst, abs(float(cp) - rd["position"]), abs(float(cl) - l), abs(float(cr) - rr))
+    seen[st] += 1
     if st == 2:
         lf = s.LineFollower(cfg)
 
-print(f"{N} steps, worst difference {worst:.2e}")
+print(f"{N} steps, worst difference {worst:.2e}  "
+      f"(tracking={seen[0]} gap={seen[3]} searching={seen[1]} lost={seen[2]})")
 sys.exit(0 if worst < 1e-3 else 1)

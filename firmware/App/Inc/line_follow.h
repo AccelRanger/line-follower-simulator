@@ -19,7 +19,8 @@ typedef struct {
 typedef enum {
     LF_TRACKING = 0,    /* line seen, PID active                 */
     LF_SEARCHING,       /* line lost < timeout, pivoting to it   */
-    LF_LOST             /* line lost too long -> caller stops    */
+    LF_LOST,            /* line lost too long -> caller stops    */
+    LF_GAP              /* line gap: driving straight, no PID    */
 } lf_status_t;
 
 typedef struct {
@@ -27,7 +28,10 @@ typedef struct {
     float    last_position;
     float    base;          /* ramped base speed */
     float    steer;
-    float    lost_s;
+    float    lost_s;        /* time spent pivot-searching            */
+    float    gap_s;         /* time spent driving through a gap      */
+    float    steer_avg;     /* low-passed steer, held through gaps   */
+    uint8_t  searching;     /* 1 once the gap rule has given up      */
 } line_follow_t;
 
 void        lf_reset(line_follow_t *lf);

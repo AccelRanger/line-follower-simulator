@@ -60,6 +60,31 @@ python lf_sim.py --image tracks/example_track.png --mm-per-px 2 --start 2780 100
 ```
 `--start X_mm Y_mm heading_deg`, with Y measured **from the bottom** of the image and heading 0° = pointing right, 90° = pointing up. Image tracks have no lap timing; the sim reports whether the robot kept the line for `--t-max` seconds.
 
+### A real competition track (Istrobot 2026 example)
+
+Official track drawings have titles, logos, legends, numbered markers and coloured segments. `prepare_track.py` turns them into a plain black-on-white track:
+
+- keeps black **and** blue/red line segments (reflectance sensors see those as dark);
+- drops light colours (yellow curtain, orange brick, grey labels);
+- `--erase x0,y0,x1,y1` paints a rectangle white (text, logos, legend);
+- `--draw x0,y0,x1,y1` draws a line segment, e.g. through an obstacle sitting on the line.
+
+Coordinates are image pixels, measured in any image editor (y goes down).
+
+```bash
+cd sim
+python prepare_track.py tracks/istrobot_2026_original.png tracks/istrobot_2026.png     --erase 815,60,1205,120 1205,25,1470,72 405,215,625,320 25,1370,140,1465 868,272,995,395     --draw 860,250,985,395 152,275,152,320
+python lf_sim.py --image tracks/istrobot_2026.png --mm-per-px 1.6 --start 2157 2126 -90 --t-max 25
+```
+
+- **Scale:** the line is ~12 px wide in the 1500 px drawing. Assuming a 19 mm line gives 1.6 mm/px (≈2.4 m field). If you know the real field width, use `width_mm / 1500`.
+- **Start:** the free line end at the top right, heading down. The course ends in the teardrop loop, which the robot reaches after ~20 s at the default speed. After that it follows the loop back and drives the course in reverse.
+- **Brick and curtain:** the sim has no obstacles, so the line is drawn through the brick. The curtain is above the floor, so it is ignored.
+- **Gaps:** the white boxes over the line are gaps. The firmware's gap rule (`LINE_GAP_MAX_MS`, `LINE_GAP_CENTER_MAX`) drives through the straight ones. On the gaps that sit on a bend (top of C, E, F), the robot overshoots and finds the line again with the pivot search, which costs a fraction of a second each.
+- `tracks/istrobot_2026_no_gaps.png` is the same track with the gaps filled in, useful for tuning the PID on its own.
+
+Image tracks have no lap timing, and `ran ... without losing the line` only means the robot never hit `LINE_LOST_TIMEOUT_MS`. **Always look at the path plot** to see how far it actually got.
+
 ### Match the model to your robot
 These are in the `Plant` class or available as CLI flags. Measure them once:
 

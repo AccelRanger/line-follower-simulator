@@ -239,12 +239,14 @@ class PID:                             # pid.c
 
 
 class LineFollower:                    # line_follow.c
-    TRACKING, SEARCHING, LOST = 0, 1, 2
+    TRACKING, SEARCHING, LOST, GAP = 0, 1, 2, 3
 
     def __init__(self, cfg):
         self.c = cfg
         self.pid = PID()
-        self.last_pos = self.base = self.steer = self.lost_s = 0.0
+        self.last_pos = self.base = self.steer = self.lost_s = self.gap_s = 0.0
+        self.steer_avg = 0.0
+        self.searching = False
 
     def step(self, rd, dt):
         c = self.c
@@ -252,6 +254,15 @@ class LineFollower:                    # line_follow.c
                  tau=c["TUNE_D_FILTER_TAU_S"], ilim=c["TUNE_I_LIMIT"],
                  olim=c["TUNE_STEER_LIMIT"])
         if not rd["on_line"]:
+            if not self.searching:     # gap rule: centred at loss => straight on
+                if (abs(self.last_pos) <= c["LINE_GAP_CENTER_MAX"]
+                        and self.gap_s + 0.5 * dt < c["LINE_GAP_MAX_MS"] * 0.001):
+                    if self.gap_s == 0.0:
+                        self.pid.reset()
+                    self.gap_s += dt
+                    l, r = self._fit(self.base + self.steer_avg, self.base - self.steer_avg)
+                    return self.GAP, l, r
+                self.searching = True
             self.lost_s += dt
             if self.lost_s + 0.5 * dt >= c["LINE_LOST_TIMEOUT_MS"] * 0.001:
                 return self.LOST, 0.0, 0.0
@@ -259,7 +270,8 @@ class LineFollower:                    # line_follow.c
             self.base = 0.0
             self.pid.reset()
             return (self.SEARCHING, s, -s) if self.last_pos >= 0 else (self.SEARCHING, -s, s)
-        self.lost_s = 0.0
+        self.lost_s = self.gap_s = 0.0
+        self.searching = False
         err = 0.0 if rd["crossing"] else rd["position"]
         self.last_pos = err
         target = c["TUNE_BASE_SPEED"] * (1 - c["TUNE_CURVE_SLOWDOWN"] * abs(err))
@@ -268,11 +280,16 @@ class LineFollower:                    # line_follow.c
         step = c["TUNE_ACCEL_PER_S"] * dt
         self.base = self.base + step if target > self.base + step else target
         self.steer = self.pid.update(g, err, dt)
-        l, r = self.base + self.steer, self.base - self.steer
-        lo, hi = c["TUNE_MIN_SPEED"], c["TUNE_MAX_SPEED"]
+        tau = c["LINE_GAP_STEER_TAU_MS"] * 0.001
+        self.steer_avg += (self.steer - self.steer_avg) * (dt / (tau + dt))
+        l, r = self._fit(self.base + self.steer, self.base - self.steer)
+        return self.TRACKING, l, r
+
+    def _fit(self, l, r):              # fit_into_limits()
+        lo, hi = self.c["TUNE_MIN_SPEED"], self.c["TUNE_MAX_SPEED"]
         if l > hi: r -= l - hi; l = hi
         if r > hi: l -= r - hi; r = hi
-        return self.TRACKING, clamp(l, lo, hi), clamp(r, lo, hi)
+        return clamp(l, lo, hi), clamp(r, lo, hi)
 
 
 def motor_out(cmd, deadband):          # motor.c deadband compensation

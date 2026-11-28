@@ -47,7 +47,7 @@ Each 2 ms control tick, the simulator does what the robot does:
 1. **Sensors.** The track is a greyscale image (line = 1, floor = 0) blurred to match the sensor's spot size. For each of the 10 sensors, the simulator works out where it sits in the world (from `SENSOR_PITCH_MM` and `SENSOR_FORWARD_MM`), samples the image with bilinear interpolation, adds Gaussian noise and converts the result to a 16-bit "ADC" value.
 2. **Line logic** (port of `line_logic.c`). Calibrate each sensor to 0–1000, drop values below the noise floor, compute the weighted line position from −1 to +1, and detect "on line", "line lost" and "crossing" (most sensors black at once).
 3. **PID** (port of `pid.c`). Proportional, integral with anti-windup limit, and a low-pass-filtered derivative, all producing a steering term.
-4. **Line follower** (port of `line_follow.c`). Base speed is reduced in curves (`CURVE_SLOWDOWN`) and ramped on start (`ACCEL_PER_S`). Left = base + steer, right = base − steer, clamped so the turn is kept. If the line disappears, the robot pivots toward the side it last saw it. If it's still missing after `LINE_LOST_TIMEOUT_MS`, it stops.
+4. **Line follower** (port of `line_follow.c`). Base speed is reduced in curves (`CURVE_SLOWDOWN`) and ramped on start (`ACCEL_PER_S`). Left = base + steer, right = base − steer, clamped so the turn is kept. If the line disappears while it was roughly centred, it's treated as a **gap**: the robot keeps its speed and recent average steering for up to `LINE_GAP_MAX_MS`. Otherwise, or if the gap lasts too long, the robot pivots toward the side it last saw the line. If the line is still missing after `LINE_LOST_TIMEOUT_MS`, it stops.
 5. **Motors and physics.** Deadband compensation (as in `motor.c`), then a first-order motor model with time constant `tau`, static friction and top speed `v_max`, integrated in 0.5 ms substeps with differential-drive kinematics.
 6. **Scoring.** On built-in tracks, the robot's progress along the centreline is tracked. A run ends as `finished`, `left the track` (axle more than 80 mm off the line), `line lost`, or `timeout`.
 
@@ -141,7 +141,7 @@ To match the model to your own robot (measuring `v_max`, `tau` and sensor geomet
 
 **Finding the speed limit.** Sweep `TUNE_BASE_SPEED` and `TUNE_CURVE_SLOWDOWN` to find the fastest settings that still finish. Do this per track before a competition.
 
-**Testing a specific competition track.** Photograph or redraw the official layout, load it with `--image`, and check your settings hold the line all the way round.
+**Testing a specific competition track.** Load the official layout with `--image` and check your settings hold the line all the way round, gaps included. [`sim/prepare_track.py`](sim/prepare_track.py) cleans a track drawing first (removes text and logos, keeps blue and red line segments, draws the line through obstacles). [docs/SIMULATION.md](docs/SIMULATION.md) walks through the Istrobot 2026 track as an example.
 
 **Robustness checks.** Add latency, raise sensor noise, increase motor lag, or lower `v_max` (for a weak battery). Good gains should survive all of them. If they only work at exactly the default values, they won't work on the real robot.
 
@@ -187,7 +187,7 @@ every 2 ms (CONTROL_PERIOD_MS):
 | Idle | slow heartbeat (1 Hz) | on = line under sensors | off |
 | Calibrating | off | off | fast blink |
 | Armed (start delay) | off | fast blink | off |
-| Running | on | on = tracking line | on = searching for lost line |
+| Running | on | on = tracking line or crossing a gap | on = searching for lost line |
 | Line lost (stopped) | off | off | slow blink |
 | Fault (ADC/DMA init failed) | all three blink together at 5 Hz | | |
 
@@ -216,7 +216,8 @@ Values marked `[LIVE]` in `app_config.h` are copied into `g_tune` at boot, so th
 │   └── EXTENDING.md           ← obstacle avoidance, ToF, OLED, new states
 ├── sim/
 │   ├── lf_sim.py              ← the simulator (reads app_config.h directly)
-│   └── tracks/                ← example image track
+│   ├── prepare_track.py       ← cleans a competition track drawing for the sim
+│   └── tracks/                ← example tracks, incl. Istrobot 2026
 ├── tools/
 │   ├── check_equivalence.py   ← proves sim logic == firmware logic
 │   └── equiv_harness.c        ← C side of that test

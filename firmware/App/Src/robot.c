@@ -122,7 +122,7 @@ void robot_step(uint32_t now, float dt_s)
         }
         motor_set(cmd.left, cmd.right);
         led_set(LED_1, 1);
-        led_set(LED_2, st == LF_TRACKING);
+        led_set(LED_2, st == LF_TRACKING || st == LF_GAP);
         led_set(LED_3, st == LF_SEARCHING);
         break;
     }

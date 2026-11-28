@@ -60,6 +60,17 @@
 #define LINE_CROSSING_COUNT         8       /* >= this many active => cross  */
 #define LINE_ACTIVE_LEVEL           500     /* value counted as "active"     */
 #define LINE_LOST_TIMEOUT_MS        600     /* lost this long => stop        */
+                                            /* (counted after any gap time)  */
+
+/* Gaps (interrupted line): if the line vanishes while it was roughly     */
+/* centred, keep driving at the current speed and the recent average     */
+/* steering (straight on a straight, same arc on a curve) instead of     */
+/* pivoting.                                                             */
+/* Set LINE_GAP_MAX_MS to 0 to turn this off.                            */
+#define LINE_GAP_MAX_MS             200     /* drive blind at most this long */
+#define LINE_GAP_CENTER_MAX         0.35f   /* |position| at loss <= this    */
+                                            /* => gap, else => sharp corner  */
+#define LINE_GAP_STEER_TAU_MS       40      /* steering average for gaps     */
 
 /* Default calibration used before you calibrate (16-bit ADC on the H7).   */
 #define LINE_DEFAULT_MIN            4000
